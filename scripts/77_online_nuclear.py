@@ -164,24 +164,28 @@ def verify_prefixes():
     print(f"{checked} truncated replays reproduced earlier track assignments and measurements.")
 
 
-def score_movie(args):
+def read_movie_prefix(path, interval, cadence):
     import tifffile
 
+    if cadence < interval:
+        raise ValueError("tracking cadence must be at least the acquisition interval")
+    with tifffile.TiffFile(path) as tif:
+        if len(tif.series) != 1 or tif.series[0].axes not in {"TYX", "IYX", "QYX"}:
+            raise ValueError("expected one grayscale time series without channel or z axes")
+        pages = range(0, 120 // interval + 1, cadence // interval)
+        if len(tif.pages) <= pages[-1] or any(len(tif.pages[i].shape) != 2 for i in pages):
+            raise ValueError("expected two hours of grayscale, single-field, single-plane TIFF pages")
+        return np.stack([tif.pages[i].asarray(maxworkers=1) for i in pages])
+
+
+def score_movie(args):
     from static2fate.nuclear_tracking import detect_prefix, with_hoechst_percentile
 
-    if args.cadence < args.interval:
-        raise ValueError("tracking cadence must be at least the acquisition interval")
     if args.out.exists():
         raise FileExistsError(args.out)
     if args.out.suffix.lower() not in {".csv", ".parquet"}:
         raise ValueError("choose a .csv or .parquet output")
-    with tifffile.TiffFile(args.input) as tif:
-        if len(tif.series) != 1 or tif.series[0].axes not in {"TYX", "IYX", "QYX"}:
-            raise ValueError("expected one grayscale time series without channel or z axes")
-        pages = range(0, 120 // args.interval + 1, args.cadence // args.interval)
-        if len(tif.pages) <= pages[-1] or any(len(tif.pages[i].shape) != 2 for i in pages):
-            raise ValueError("expected two hours of grayscale, single-field, single-plane TIFF pages")
-        blue = np.stack([tif.pages[i].asarray(maxworkers=1) for i in pages])
+    blue = read_movie_prefix(args.input, args.interval, args.cadence)
     detections = detect_prefix(blue, interval=args.cadence)
     paths = NATIVE_MODELS.copy()
     normalized = getattr(args, "field_normalized", False)

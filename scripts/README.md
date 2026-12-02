@@ -66,3 +66,5 @@ Scripts 67–72 measure whole-cell shape and fluorescence and replay forecasts o
 Scripts 76–82 replay forecasts directly from raw Hoechst movies. Script 77 can score a new grayscale time-series TIFF with `movie`. Scripts 78, 79 and 81 check outcome linkage and field identity, script 80 draws the coverage and timing figure, and script 82 measures the shift in nuclear inputs across treatments. [Raw-movie scoring and replay](../docs/online_nuclear.md)
 
 Scripts 83–87 fit and test field-normalized Hoechst forecasts, local probability calibration, cross-assay ranking and raw-image gain invariance. Script 77 accepts `--field-normalized` to include the experimental scores on a new movie. [Results and reproduction](../docs/field_normalization.md)
+
+Scripts 88–91 follow fluorescence patches, audit their overlap with published cell identities and test whether extra alignment helps after tracking has centered the crop. Script 88 also scores a half-hourly Hoechst TIFF with `movie`. [Patch alignment results and commands](../docs/patch_alignment.md)
