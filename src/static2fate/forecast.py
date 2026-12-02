@@ -23,6 +23,28 @@ def linear_model(features, target):
     ).fit(features, target)
 
 
+def fit_field_ranker(x, labels, fields):
+    """Equal total training weight per mixed-class field; feature scaling uses only training cells."""
+    scaler = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler())
+    z = scaler.fit_transform(x)
+    examples, weights = [], []
+    for name in np.unique(fields):
+        idx = np.flatnonzero(fields == name)
+        pos = idx[labels[idx]]
+        neg = idx[~labels[idx]]
+        if pos.size and neg.size:
+            diffs = (z[pos, None, :] - z[neg][None, :, :]).reshape(-1, z.shape[1])
+            examples.append(diffs)
+            weights.append(np.full(len(diffs), 1 / len(diffs)))
+    if not examples:
+        raise ValueError("no mixed-class fields for pairwise training")
+    xpair = np.concatenate(examples)
+    weight = np.concatenate(weights) * len(x) / (2 * len(examples))
+    reg = LogisticRegression(C=0.1, max_iter=1000, fit_intercept=False)
+    reg.fit(np.vstack([xpair, -xpair]), np.repeat([1, 0], len(xpair)), sample_weight=np.tile(weight, 2))
+    return make_pipeline(*scaler.named_steps.values(), reg)
+
+
 def history_features(hand, frame, history=True):
     """Last available measurement and its differences from baseline and the preceding observation."""
     x = np.log1p(np.maximum(hand[:, : frame + 1], 0))

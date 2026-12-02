@@ -64,14 +64,14 @@ def pack_head(fitted):
         mean=scale.mean_.tolist(),
         scale=scale.scale_.tolist(),
         coef=reg.coef_[0].tolist(),
-        intercept=reg.intercept_.item(),
+        intercept=np.asarray(reg.intercept_).item(),
     )
 
 
 def shape_model(path=MODEL):
     model = json.loads(Path(path).read_text())
     if (
-        model["schema"] != "static2fate.shape_timing.v1"
+        model["schema"] not in {"static2fate.shape_timing.v1", "static2fate.shape_rank.v1"}
         or model["measurements"] != SHAPE
         or model["minutes"] != MINUTES.tolist()
         or model["endpoint_minute"] != 720
@@ -99,7 +99,24 @@ def score_shape_tracks(records, model):
             features = history_features(panel[active], f)
             x = np.where(np.isnan(features), head["impute"], features)
             z = (x - np.asarray(head["mean"])) / head["scale"]
-            output.append(keys.loc[active].assign(minute=t, score=expit(z @ head["coef"] + head["intercept"])))
+            raw = z @ head["coef"] + head["intercept"]
+            score = expit(raw) if model["schema"] == "static2fate.shape_timing.v1" else raw
+            output.append(keys.loc[active].assign(minute=t, score=score))
     if not output:
         return keys.iloc[:0].assign(minute=pd.Series(dtype=int), score=pd.Series(dtype=float))
     return pd.concat(output, ignore_index=True)
+
+
+def running_field_ranks(data, column="score"):
+    """Percentiles within an observed field, with an equal-weight mean over this track's available past."""
+    if data.duplicated(KEY + ["minute"]).any():
+        raise ValueError("duplicate track and time in rank replay")
+    scored = data.loc[data[column].notna(), KEY + ["minute", column]].sort_values(KEY + ["minute"]).copy()
+    if not np.isfinite(scored[column]).all():
+        raise ValueError("rank replay requires finite scores")
+    peers = scored.groupby(KEY[:-1] + ["minute"])[column]
+    scored["field_rank"] = (peers.rank(method="average") - 0.5) / peers.transform("size")
+    track = scored.groupby(KEY)
+    scored["updates"] = track.cumcount() + 1
+    scored["running_rank"] = track.field_rank.cumsum() / scored.updates
+    return scored

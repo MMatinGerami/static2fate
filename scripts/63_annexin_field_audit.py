@@ -5,12 +5,8 @@ import importlib
 import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
-from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
-from static2fate.forecast import ROOT, history_features
+from static2fate.forecast import ROOT, fit_field_ranker, history_features
 
 TABLE = ROOT / "results/tables"
 METHODS = ["annexin_baseline", "annexin_history", "paired_baseline", "paired_history"]
@@ -58,26 +54,8 @@ def audit_well(group):
 
 
 def pairwise_scores(x, train, labels, fields):
-    """Equal total training weight per mixed-class field; feature scaling uses only training cells."""
-    scaler = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler())
-    scaler.fit(x[train])
-    z = scaler.transform(x)
-    examples, weights = [], []
-    for name in np.unique(fields[train]):
-        idx = np.flatnonzero(train & (fields == name))
-        pos = idx[labels[idx]]
-        neg = idx[~labels[idx]]
-        if pos.size and neg.size:
-            diffs = (z[pos, None, :] - z[neg][None, :, :]).reshape(-1, z.shape[1])
-            examples.append(diffs)
-            weights.append(np.full(len(diffs), 1 / len(diffs)))
-    if not examples:
-        raise ValueError("no mixed-class fields for pairwise training")
-    xpair = np.concatenate(examples)
-    weight = np.concatenate(weights) * train.sum() / (2 * len(examples))
-    reg = LogisticRegression(C=0.1, max_iter=1000, fit_intercept=False)
-    reg.fit(np.vstack([xpair, -xpair]), np.repeat([1, 0], len(xpair)), sample_weight=np.tile(weight, 2))
-    return reg.decision_function(z)
+    fitted = fit_field_ranker(x[train], labels[train], fields[train])
+    return fitted.decision_function(x)
 
 
 def summarize(wells):
