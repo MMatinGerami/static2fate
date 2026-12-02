@@ -9,7 +9,13 @@ import pandas as pd
 
 from static2fate.forecast import fit_field_ranker, history_features
 from static2fate.plate_validation import KEY, MINUTES
-from static2fate.timing import MODEL, pack_head, running_field_ranks, score_shape_tracks, shape_model
+from static2fate.timing import (
+    MODEL,
+    load_timing_model,
+    pack_head,
+    running_field_ranks,
+    score_timing_tracks,
+)
 
 study = importlib.import_module("68_timing_updates")
 audit = importlib.import_module("69_timing_replay")
@@ -45,12 +51,12 @@ def fit_rank_updates():
                 pooled.append(truth.loc[seen, KEY].assign(minute=t, expected=ranker.decision_function(x[seen])))
         rows.append(frame)
     model = dict(
-        shape_model(),
+        load_timing_model(),
         schema="static2fate.shape_rank.v1",
         heads=heads,
         score_interpretation="Within-field ranking for earlier documented death",
     )
-    portable = score_shape_tracks(records, model).merge(
+    portable = score_timing_tracks(records, model).merge(
         pd.concat(pooled), on=KEY + ["minute"], how="outer", validate="one_to_one"
     )
     np.testing.assert_allclose(portable.score, portable.expected, rtol=1e-12, atol=1e-12, equal_nan=False)
@@ -124,7 +130,7 @@ def main():
     else:
         pred = pd.read_parquet(study.WORK / "held_treatment_predictions.parquet")
         raw = pd.read_parquet(study.OUT / "vicar" / "shape_do" / "observations.parquet")
-        scores = score_shape_tracks(raw, shape_model(RANK_MODEL))
+        scores = score_timing_tracks(raw, load_timing_model(RANK_MODEL))
         pred = pred.merge(
             scores.rename(columns={"score": "shape_paired"}),
             on=KEY + ["minute"],

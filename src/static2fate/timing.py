@@ -12,6 +12,7 @@ from .forecast import ROOT, history_features
 from .plate_validation import KEY, MINUTES
 
 SHAPE = ["cell_area_um2", "eccentricity", "solidity", "circularity"]
+GREEN = ["caspase_mean", "caspase_p90"]
 MODEL = ROOT / "models/vicar_shape_timing_v1.json"
 
 
@@ -68,39 +69,44 @@ def pack_head(fitted):
     )
 
 
-def shape_model(path=MODEL):
+def load_timing_model(path=MODEL):
     model = json.loads(Path(path).read_text())
+    contracts = {
+        "static2fate.shape_timing.v1": (SHAPE, MINUTES.tolist()),
+        "static2fate.shape_rank.v1": (SHAPE, MINUTES.tolist()),
+        "static2fate.shape_caspase_timing.v1": (SHAPE + GREEN, [120, 360]),
+    }
+    contract = contracts.get(model["schema"])
     if (
-        model["schema"] not in {"static2fate.shape_timing.v1", "static2fate.shape_rank.v1"}
-        or model["measurements"] != SHAPE
-        or model["minutes"] != MINUTES.tolist()
+        contract != (model["measurements"], model["minutes"])
         or model["endpoint_minute"] != 720
-        or len(model["heads"]) != len(MINUTES)
+        or len(model["heads"]) != len(model["minutes"])
     ):
-        raise ValueError("unrecognized shape timing contract")
+        raise ValueError("unrecognized timing contract")
     for head in model["heads"]:
         for name in ["impute", "mean", "scale", "coef"]:
             v = np.asarray(head[name], float)
-            if v.shape != (3 * len(SHAPE),) or not np.isfinite(v).all():
+            if v.shape != (3 * len(model["measurements"]),) or not np.isfinite(v).all():
                 raise ValueError(f"invalid model field {name}")
         if min(head["scale"]) <= 0 or not np.isfinite(head["intercept"]):
             raise ValueError("invalid model scale or intercept")
     return model
 
 
-def score_shape_tracks(records, model):
+def score_timing_tracks(records, model):
     """Emit scores only at observed cutoffs for cells with observed baselines. No endpoint labels needed."""
-    keys, panel = measurement_panel(records, SHAPE)
+    keys, panel = measurement_panel(records, model["measurements"])
     seen = np.isfinite(panel).all(axis=2)
     output = []
-    for f, (t, head) in enumerate(zip(model["minutes"], model["heads"], strict=True)):
+    for t, head in zip(model["minutes"], model["heads"], strict=True):
+        f = t // 30
         active = seen[:, 0] & seen[:, f]
         if active.any():
             features = history_features(panel[active], f)
             x = np.where(np.isnan(features), head["impute"], features)
             z = (x - np.asarray(head["mean"])) / head["scale"]
             raw = z @ head["coef"] + head["intercept"]
-            score = expit(raw) if model["schema"] == "static2fate.shape_timing.v1" else raw
+            score = raw if model["schema"] == "static2fate.shape_rank.v1" else expit(raw)
             output.append(keys.loc[active].assign(minute=t, score=score))
     if not output:
         return keys.iloc[:0].assign(minute=pd.Series(dtype=int), score=pd.Series(dtype=float))

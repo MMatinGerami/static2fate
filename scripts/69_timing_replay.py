@@ -9,7 +9,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 from static2fate.forecast import OUT, ROOT
 from static2fate.plate_validation import KEY, MINUTES
-from static2fate.timing import score_shape_tracks, shape_model
+from static2fate.timing import load_timing_model, score_timing_tracks
 
 study = importlib.import_module("68_timing_updates")
 TABLE = ROOT / "results/tables"
@@ -18,7 +18,7 @@ TABLE = ROOT / "results/tables"
 def transfer_predictions():
     root = OUT / "vicar" / "shape_do"
     records = pd.read_parquet(root / "observations.parquet")
-    scores = score_shape_tracks(records, shape_model())
+    scores = score_timing_tracks(records, load_timing_model())
     base = records.loc[records.minute.eq(0), KEY]
     labels = base.merge(pd.read_parquet(root / "annotations.parquet"), on=KEY, how="left", validate="one_to_one")
     labels["line"] = labels.plate.str.removeprefix("Vicar-")
@@ -66,7 +66,9 @@ def field_metrics(rows, score):
                 score_mean=p.mean(),
             )
         )
-    return pd.DataFrame(result)
+    return pd.DataFrame(
+        result, columns=["line", "field", "cells", "early", "auroc", "ap", "concordance", "brier", "score_mean"]
+    )
 
 
 def attach_score(current, previous, method):

@@ -7,7 +7,7 @@ import pandas as pd
 
 from static2fate.forecast import OUT, history_features, linear_model
 from static2fate.plate_validation import KEY, MARKERS, MINUTES
-from static2fate.timing import MODEL, SHAPE, measurement_panel, pack_head, score_shape_tracks
+from static2fate.timing import MODEL, SHAPE, measurement_panel, pack_head, score_timing_tracks
 
 WORK = OUT / "vicar" / "updates"
 METHODS = ["nuclear", "shape", "combined", "latest"]
@@ -86,7 +86,7 @@ def main():
         measurements=SHAPE,
         heads=heads,
     )
-    scored = score_shape_tracks(records, model)
+    scored = score_timing_tracks(records, model)
     compared = reference.merge(
         scored, on=KEY + ["minute"], suffixes=("_fit", "_portable"), validate="one_to_one", how="outer"
     )
