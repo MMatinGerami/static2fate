@@ -70,3 +70,5 @@ Scripts 83–87 fit and test field-normalized Hoechst forecasts, local probabili
 Scripts 88–91 follow fluorescence patches, audit their overlap with published cell identities and test whether extra alignment helps after tracking has centered the crop. Script 88 also scores a half-hourly Hoechst TIFF with `movie`. [Patch alignment results and commands](../docs/patch_alignment.md)
 
 Scripts 92–97 test motion-guided video generation at two observation cutoffs, direct neighbor-position extrapolation at five unused doses, and a tracked-neighbor image-warp control. [Experiment results and reproduction](../docs/generator_motion.md)
+
+Scripts 98–99 test whether a cell’s neighbors improve its two-hour forecast of terminal Annexin V and compare their contributions with a within-field shuffle. Script 100 issues frozen opening and two-hour scores on a compatible plate and evaluates them after endpoints become available. [Results, inputs and commands](../docs/neighbor_fate.md)
