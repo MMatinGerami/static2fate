@@ -1,0 +1,9 @@
+{
+  "measurement": "hoechst_nuc_mean",
+  "minute": 120,
+  "model_sha256": "5039cfb7f87f86a273119d5d87bf553e97ceb111e0d2930c735d341c3f5df3d9",
+  "p01": 195.15665279704115,
+  "p99": 345.86922948510113,
+  "schema": "static2fate.native_hoechst_reference.v1",
+  "training_cells": 535
+}

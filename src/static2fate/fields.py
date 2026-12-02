@@ -179,7 +179,7 @@ def measure_field(field: Field, masks: np.ndarray) -> pd.DataFrame:
     return out
 
 
-def link_tracks(df: pd.DataFrame, search_range: float = 70, memory: int = 2) -> pd.DataFrame:
+def link_tracks(df: pd.DataFrame, search_range: float = 70, memory: int = 2, *, link_strategy=None) -> pd.DataFrame:
     """trackpy linking on nucleus centroids with a constant-velocity predictor; adds 'particle'.
 
     HeLa nuclei at 30 min intervals: nearest-neighbour displacement p50 13 px, p90 44 px, p99 89 px
@@ -187,7 +187,7 @@ def link_tracks(df: pd.DataFrame, search_range: float = 70, memory: int = 2) -> 
     """
     tp.quiet()
     pred = tp.predict.NearestVelocityPredict()
-    return pred.link_df(df, search_range=search_range, memory=memory, t_column="frame")
+    return pred.link_df(df, search_range=search_range, memory=memory, t_column="frame", link_strategy=link_strategy)
 
 
 def process_field(images: Path, well_fov: str, model=None, diameter: float | None = None) -> tuple[pd.DataFrame, dict]:

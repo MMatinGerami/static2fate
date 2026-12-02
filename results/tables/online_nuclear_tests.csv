@@ -1,0 +1,5 @@
+comparison,fields,estimate,p_value,complete_registration,condition,p_adjusted_by
+update_vs_opening,13,-0.03336515942418352,0.63585,True,do,1.0
+changes_vs_update,13,-0.004197040128984842,0.2457,True,do,0.7371
+update_vs_opening,12,,,False,bp,
+changes_vs_update,12,,,False,bp,

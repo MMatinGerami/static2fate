@@ -2,14 +2,17 @@
 
 import argparse
 import hashlib
-import os
-import tempfile
 from pathlib import Path
 
 import pandas as pd
 
 from static2fate.plate_validation import KEY
-from static2fate.timing import load_timing_model, running_field_ranks, score_timing_tracks
+from static2fate.timing import (
+    load_timing_model,
+    running_field_ranks,
+    score_timing_tracks,
+    write_scores,
+)
 
 
 def main():
@@ -34,14 +37,7 @@ def main():
     scores = running_field_ranks(score_timing_tracks(data, model))
     scores["model_schema"] = model["schema"]
     scores["model_sha256"] = hashlib.sha256(args.model.read_bytes()).hexdigest()
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=args.out.parent) as temp:
-        dest = Path(temp) / args.out.name
-        if args.out.suffix.lower() == ".csv":
-            scores.to_csv(dest, index=False)
-        else:
-            scores.to_parquet(dest, index=False)
-        os.link(dest, args.out)
+    write_scores(scores, args.out)
     print(f"{len(scores)} forecasts written to {args.out}")
 
 

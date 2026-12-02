@@ -36,10 +36,11 @@ def fetch(condition):
         if missing:
             with source.archive(4531900, line + "_fluorescence.zip") as archive:
                 for field in missing:
-                    blue = source.sampled_pages(archive, f"BLUE_{field}.tif", FRAMES)
+                    member = field.replace("_bp_", "_Fluo_") if condition == "bp" else field
+                    blue = source.sampled_pages(archive, f"BLUE_{member}.tif", FRAMES)
                     if blue.shape != (41, 600, 600) or not np.isfinite(blue).all():
                         raise ValueError(f"invalid Hoechst series in {field}")
-                    save_prefix(RAW / (field + ".npz"), frames=FRAMES, blue=blue)
+                    save_prefix(RAW / (field + ".npz"), frames=FRAMES, blue=blue, member=f"BLUE_{member}.tif")
                     print(field, flush=True)
         missing = [field for field in fields if not reference_file(field, condition).exists()]
         if missing and condition == "do":

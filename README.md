@@ -48,6 +48,7 @@ The full account with numbers and confidence intervals is in **[docs/report.md](
 
 | | |
 |---|---|
+| [Tracking nuclei before issuing a forecast](docs/online_nuclear.md) | raw Hoechst TIFF scoring, two-hour versus opening forecasts, acquisition frequency and reference identity in two held-out treatments |
 | [Updating death forecasts on the same cells](docs/dynamic_timing.md) | six-hour versus two-hour forecasts, whole-cell shape and caspase-3/7 across two treatments |
 | [Independent laboratory test](docs/external_warning.md) | frozen nuclear warnings and direct death-timing forecasts in three prostate cell lines |
 | [Warning transfer and terminal Annexin V](docs/warning_transfer.md) | 21,167 additional cells on one plate, alert burden by dose, and a two-hour stain forecast |

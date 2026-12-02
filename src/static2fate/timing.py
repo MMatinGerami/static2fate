@@ -1,6 +1,8 @@
 """Measure whole-cell shape and score observed nuclear, shape and reporter histories on a 30-minute grid."""
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -139,3 +141,18 @@ def running_field_ranks(data, column="score"):
     scored["updates"] = track.cumcount() + 1
     scored["running_rank"] = track.field_rank.cumsum() / scored.updates
     return scored
+
+
+def write_scores(scores, path):
+    """Publish a new CSV or Parquet atomically without overwriting existing forecasts."""
+    path = Path(path)
+    if path.suffix.lower() not in {".csv", ".parquet"}:
+        raise ValueError("choose a .csv or .parquet output")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+        dest = Path(temp) / path.name
+        if path.suffix.lower() == ".csv":
+            scores.to_csv(dest, index=False)
+        else:
+            scores.to_parquet(dest, index=False)
+        os.link(dest, path)

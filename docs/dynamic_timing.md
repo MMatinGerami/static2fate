@@ -62,6 +62,8 @@ Vicar et al. annotated complete tracks. Their published filter scans the movie f
 
 ## Reproduce or score another movie
 
+The follow-up started from raw Hoechst pixels and issued scores before joining outcomes. It evaluated the two-hour nuclear reference on two held-out treatments and measured how often an opening nucleus could be tracked to a new observation. [Independent tracking and treatment transfer](online_nuclear.md)
+
 From the repository root, scripts 61 and 62 supply the earlier staurosporine nuclear matching and source masks. Remaining commands reproduce the sequential experiment. Scripts 67 and 71 fetch selected fields by byte range on the first run. All fits and replays are CPU workloads. The first held-line reporter fit used 207 MiB maximum resident memory and took 1.2 seconds with BLAS limited to one thread on the development Mac. The raw doxorubicin mask and label cache occupies 1.9 MiB. [Earlier preparation](external_warning.md#reproduction) · [Frozen research models](../models/)
 
 ```sh
