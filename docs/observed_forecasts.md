@@ -18,6 +18,8 @@ The cohort contained 2,735 endpoint-tracked cells in 35 fields at four doses. On
 
 Repeated cutoffs from one track stayed together. Confidence intervals resample wells within dose with fixed out-of-fold predictions (2,000 replicates, seed 42). The intervals describe variation on this plate. Tracking to the endpoint selects which cells enter the analysis. [Prediction comparisons](../results/tables/observed_warning.csv)
 
+The follow-up benchmark counts the first alert for each cell and compares the full model with a rule based on nuclear area and Hoechst alone. [One-hour alert replay](alert_replay.md)
+
 ## Forecasting the same future from 0, 1 and 2 h
 
 Each field's first image set its intensity scale for all later times. At each cutoff, a three-class classifier trained on C/D wells used observed measurements and dose to assign fate probabilities. Its sampled class and the latest real image conditioned the original video generator. The recorded endpoint class was hidden for held-out cells. All comparisons used identical random noise and class quantiles across cutoffs, with two draws per cell, guidance 2 and 20 Euler steps. The model generated the seven frames from 3 to 6 h jointly.
