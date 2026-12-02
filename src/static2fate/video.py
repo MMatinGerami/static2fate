@@ -55,7 +55,7 @@ class VideoUNet(UNet):
         widths = [ch, 2 * ch, 4 * ch, 4 * ch, 4 * ch, 2 * ch, ch]  # d1, d2, d3, mid, u3, u2, u1
         self.temporal = nn.ModuleList([TemporalAttention(w, n_frames, heads) for w in widths])
 
-    def forward(self, x, s, frame, fate, ctx, ctx_frame):
+    def forward(self, x, s, frame, fate, ctx, ctx_frame, *, neighbor_motion=None):
         """x (B, T, C, H, W) clip at flow time s (B,); frame (B, T); fate, ctx_frame (B,); ctx (B, C, H, W)."""
         b, t = x.shape[:2]
         c = self.s_mlp(sinusoidal(s * 1000, self.ch)) + self.fate(fate) + self.ctx_frame(ctx_frame)
@@ -71,8 +71,10 @@ class VideoUNet(UNet):
         for blk in self.d2:
             h2 = blk(h2, c)
         h2 = tm[1](h2, t, fr)
+        if neighbor_motion is not None and (self.neighbor is None or self.neighbor.radius != 1):
+            raise ValueError("motion guidance requires a radius-one neighborhood adapter")
         if self.neighbor is not None:
-            h2 = self.neighbor(h2, t)
+            h2 = self.neighbor(h2, t, motion=neighbor_motion)
         h3 = F.avg_pool2d(h2, 2)
         for blk in self.d3:
             h3 = blk(h3, c)
@@ -100,10 +102,11 @@ def video_flow_loss(model, clip, frame, fate, ctx, ctx_frame, p_drop: float = 0.
 
 @torch.no_grad()
 def sample_video(model, frame, fate, ctx, ctx_frame, steps: int = 50, guidance: float = 2.0,
-                 generator=None, x0=None, clamp: bool = True, project=None):
+                 generator=None, x0=None, clamp: bool = True, project=None, *, neighbor_motion=None):
     """Euler integration from noise to a clip (B, T, C, H, W); classifier-free guidance on fate.
 
     `project(x, s)`, if given, is applied to the state after every step (s is the time reached).
+    neighbor_motion is an optional (B, 2, H/2, W/2) forward displacement in second-stage sites.
     Clamped to [-1, 1] for images; clamp=False for latents.
     """
     b, t = frame.shape
@@ -111,9 +114,17 @@ def sample_video(model, frame, fate, ctx, ctx_frame, steps: int = 50, guidance: 
     x = x0 if x0 is not None else torch.randn(b, t, *ctx.shape[1:], device=device, generator=generator)
     both_fates = torch.cat([fate, torch.full_like(fate, null_fate(model))])
     frame2, ctx2, cf2 = torch.cat([frame, frame]), torch.cat([ctx, ctx]), torch.cat([ctx_frame, ctx_frame])
+    motion_args = {}
+    if neighbor_motion is not None:
+        if neighbor_motion.shape != (b, 2, ctx.shape[-2] // 2, ctx.shape[-1] // 2):
+            raise ValueError("motion must match the second encoder stage")
+        if not torch.isfinite(neighbor_motion).all() or neighbor_motion.abs().max() > 1:
+            raise ValueError("expected finite motion within the radius-one window")
+        motion = neighbor_motion.to(device=device, dtype=ctx.dtype)
+        motion_args["neighbor_motion"] = torch.cat([motion, motion])
     for i in range(steps):
         s = torch.full((2 * b,), i / steps, device=device)
-        v = model(torch.cat([x, x]), s, frame2, both_fates, ctx2, cf2)
+        v = model(torch.cat([x, x]), s, frame2, both_fates, ctx2, cf2, **motion_args)
         v_c, v_u = v[:b], v[b:]
         x = x + (v_u + guidance * (v_c - v_u)) / steps
         if project is not None:

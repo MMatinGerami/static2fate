@@ -68,3 +68,5 @@ Scripts 76–82 replay forecasts directly from raw Hoechst movies. Script 77 can
 Scripts 83–87 fit and test field-normalized Hoechst forecasts, local probability calibration, cross-assay ranking and raw-image gain invariance. Script 77 accepts `--field-normalized` to include the experimental scores on a new movie. [Results and reproduction](../docs/field_normalization.md)
 
 Scripts 88–91 follow fluorescence patches, audit their overlap with published cell identities and test whether extra alignment helps after tracking has centered the crop. Script 88 also scores a half-hourly Hoechst TIFF with `movie`. [Patch alignment results and commands](../docs/patch_alignment.md)
+
+Scripts 92–97 test motion-guided video generation at two observation cutoffs, direct neighbor-position extrapolation at five unused doses, and a tracked-neighbor image-warp control. [Experiment results and reproduction](../docs/generator_motion.md)

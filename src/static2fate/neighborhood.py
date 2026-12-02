@@ -5,6 +5,18 @@ from torch import nn
 from torch.nn import functional as F
 
 
+def adjacent_distance(offsets, motion=None):
+    """Squared spatial distance to the chosen center in previous/following frame order."""
+    dy, dx = torch.meshgrid(offsets, offsets, indexing="ij")
+    if motion is None:
+        return (dy.square() + dx.square()).flatten().repeat(2)[None, None, :, None, None]
+    grid = torch.stack([dy.flatten(), dx.flatten()], dim=1)[None, :, :, None, None]
+    forward = motion[:, None]
+    previous_cost = (grid + forward).square().sum(dim=2)
+    following_cost = (grid - forward).square().sum(dim=2)
+    return torch.cat([previous_cost, following_cost], dim=1).unsqueeze(1)
+
+
 class NeighborAttention(nn.Module):
     """Attend to valid positions in the preceding and following feature maps."""
 
@@ -19,7 +31,7 @@ class NeighborAttention(nn.Module):
         nn.init.zeros_(self.out.bias)
         self.distance_penalty = nn.Parameter(torch.tensor(0.5))
 
-    def forward(self, h, frames):
+    def forward(self, h, frames, motion=None):
         if frames == 1:
             return h
         bt, _, height, width = h.shape
@@ -29,7 +41,9 @@ class NeighborAttention(nn.Module):
         radius = self.radius
         window = 2 * radius + 1
         offsets = torch.arange(-radius, radius + 1, device=h.device)
-        distance = (offsets[:, None] ** 2 + offsets[None, :] ** 2).flatten()
+        if motion is not None and motion.shape != (b, 2, height, width):
+            raise ValueError("expected one row/column displacement per sample and spatial site")
+        distance = adjacent_distance(offsets, motion)
         q = q.reshape(b, frames, depth, 1, height, width)
 
         def adjacent(x):
@@ -42,9 +56,7 @@ class NeighborAttention(nn.Module):
         spatial = F.unfold(h.new_ones(1, 1, height, width), window, padding=radius).reshape(1, -1, height, width)
         f = torch.arange(frames, device=h.device)[:, None, None, None]
         valid = torch.cat([(f > 0) & spatial.bool(), (f < frames - 1) & spatial.bool()], 1)
-        logits = (q * keys).sum(2) * depth**-0.5 - F.softplus(self.distance_penalty) * distance.repeat(2)[
-            None, None, :, None, None
-        ]
+        logits = (q * keys).sum(2) * depth**-0.5 - F.softplus(self.distance_penalty) * distance
         weights = logits.masked_fill(~valid, -torch.inf).softmax(2)
         out = (weights.unsqueeze(2) * values).sum(3).reshape(bt, depth, height, width)
         return h + self.out(out)

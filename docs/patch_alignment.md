@@ -51,6 +51,8 @@ Hard matching increased Brier error against opening by 0.077 (95% interval 0.043
 
 Independent same-endpoint replication of the frozen nuclear model remains open. One published dataset considered here has manually tracked apoptosis and mitosis at half-hour intervals, but its three channels measure cell cycle, circadian activity and p53 activity. Substituting one of those channels for native Hoechst would change the model inputs. [Bürger et al., DOI 10.1371/journal.pcbi.1014813](https://doi.org/10.1371/journal.pcbi.1014813)
 
+A subsequent experiment used the measured motion to steer the trained video generator and compared its predictions with the actual next images. [Generated video and short-horizon neighbor motion](generator_motion.md)
+
 ## Reproduction
 
 The cached raw prefixes, verified masks and opening-cohort tables from scripts 76–81 supply the input. All steps run on CPU with one numerical thread. The raw-field replay saves patch positions and weights locally before the audit reads reference identities. The figure is illustrative and its selection does not enter the estimates. [Source preparation](online_nuclear.md#reproduce-the-study)

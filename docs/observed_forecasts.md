@@ -43,6 +43,8 @@ The generator and autoencoder weights were frozen for two matched adapter experi
 
 A follow-up measured which cell actually occupied each patch on two treatments. It separates the effect of tracking the focal nucleus from the effect of an additional local match on neighboring tissue. [Patch alignment on annotated fields](patch_alignment.md)
 
+We also steered the frozen neighborhood adapter using displacements measured before generation. [Matched video comparisons and the half-hour neighbor-position test](generator_motion.md)
+
 ## Adapting V-JEPA 2
 
 Eight observed images through 3.5 h were used to forecast a first crossing by 4.5 h. The test sets contained 1,829 eligible cells and 105 crossings across the three held-out rows. The model used native 128-pixel crops. Its rotary position grid was configured for 8 × 8 spatial tokens (16-pixel patches). The original frozen benchmark passed 128-pixel images to a checkpoint configured for 256-pixel images. The prospective scaling, target, grid and splits all differ from that benchmark.

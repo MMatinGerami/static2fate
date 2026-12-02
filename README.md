@@ -48,6 +48,7 @@ The full account with numbers and confidence intervals is in **[docs/report.md](
 
 | | |
 |---|---|
+| [Testing motion guidance in generated videos](docs/generator_motion.md) | matched generator forecasts across 60 cells and neighbor-position forecasts at five unused doses |
 | [Following moving cells with local patch alignment](docs/patch_alignment.md) | same-cell correspondence before and after tracker centering, plus the effect on death-timing forecasts |
 | [Normalizing fluorescence across microscope fields](docs/field_normalization.md) | two-hour ranking and probability error on two treatments, with an independent Annexin V assay |
 | [Tracking nuclei before issuing a forecast](docs/online_nuclear.md) | raw Hoechst TIFF scoring, two-hour versus opening forecasts, acquisition frequency and reference identity in two held-out treatments |
