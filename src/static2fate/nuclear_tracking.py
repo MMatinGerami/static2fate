@@ -12,6 +12,16 @@ NATIVE_MINUTES = 3
 MAX_MISSES = 2
 
 
+def with_hoechst_percentile(detections):
+    """Rank all detections within each image, before assigning tracks or selecting scored cells."""
+    by = [key for key in ["plate", "well", "field"] if key in detections] + ["minute"]
+    if detections.duplicated(by + ["label"]).any() or not np.isfinite(detections.hoechst_nuc_mean).all():
+        raise ValueError("expected unique detections with finite nuclear fluorescence in each image")
+    groups = detections.groupby(by, dropna=False).hoechst_nuc_mean
+    percentile = (groups.rank(method="average") - 0.5) / groups.transform("size")
+    return detections.assign(hoechst_field_percentile=percentile)
+
+
 def segment_frame(image):
     return segment_nuclei_classical(
         image[None],

@@ -10,14 +10,16 @@ import pandas as pd
 from scipy.special import expit
 from skimage.measure import regionprops_table
 
-from .forecast import ROOT, history_features
+from .forecast import ROOT, history_features, transformed_history
 from .plate_validation import KEY, MARKERS, MINUTES
 
 SHAPE = ["cell_area_um2", "eccentricity", "solidity", "circularity"]
 GREEN = ["caspase_mean", "caspase_p90"]
+FIELD_MARKERS = ["area", "hoechst_field_percentile"]
 MODEL = ROOT / "models/vicar_shape_timing_v1.json"
 FEATURE_SLICES = {
     "static2fate.nuclear_opening.v1": slice(0, len(MARKERS)),
+    "static2fate.field_nuclear_opening.v1": slice(0, len(FIELD_MARKERS)),
     "static2fate.nuclear_changes.v1": slice(len(MARKERS), None),
 }
 
@@ -78,6 +80,8 @@ def pack_head(fitted):
 def load_timing_model(path=MODEL):
     model = json.loads(Path(path).read_text())
     contracts = {
+        "static2fate.field_nuclear_opening.v1": (FIELD_MARKERS, [0]),
+        "static2fate.field_nuclear_timing.v1": (FIELD_MARKERS, [120]),
         "static2fate.nuclear_opening.v1": (MARKERS, [0]),
         "static2fate.nuclear_changes.v1": (MARKERS, [120]),
         "static2fate.nuclear_timing.v1": (MARKERS, [120]),
@@ -104,6 +108,16 @@ def load_timing_model(path=MODEL):
     return model
 
 
+def field_nuclear_features(panel, frame):
+    """Log nuclear area and within-image Hoechst percentile, with the original history convention."""
+    prefix = panel[:, : frame + 1].copy()
+    ranks = prefix[:, :, 1]
+    if np.any((ranks <= 0) | (ranks >= 1)):
+        raise ValueError("expected midpoint Hoechst percentiles strictly between zero and one")
+    prefix[:, :, 0] = np.log1p(prefix[:, :, 0])
+    return transformed_history(prefix)
+
+
 def score_timing_tracks(records, model):
     """Emit scores only at observed cutoffs for cells with observed baselines. No endpoint labels needed."""
     keys, panel = measurement_panel(records, model["measurements"])
@@ -116,7 +130,8 @@ def score_timing_tracks(records, model):
         f = t // 30
         active = seen[:, 0] & seen[:, f]
         if active.any():
-            features = history_features(panel[active], f)[:, FEATURE_SLICES.get(model["schema"], slice(None))]
+            feature_fn = field_nuclear_features if model["measurements"] == FIELD_MARKERS else history_features
+            features = feature_fn(panel[active], f)[:, FEATURE_SLICES.get(model["schema"], slice(None))]
             z = np.where(np.isnan(features), np.asarray(head["impute"], dtype=features.dtype), features)
             z -= np.asarray(head["mean"], dtype=z.dtype)
             z /= np.asarray(head["scale"], dtype=z.dtype)

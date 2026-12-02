@@ -48,13 +48,18 @@ def fit_field_ranker(x, labels, fields):
 def history_features(hand, frame, history=True):
     """Last available measurement and its differences from baseline and the preceding observation."""
     x = np.log1p(np.maximum(hand[:, : frame + 1], 0))
-    indices = np.arange(frame + 1)[None, :, None]
+    return transformed_history(x, history)
+
+
+def transformed_history(x, history=True):
+    """Extract current values and changes from a transformed observation prefix with past-only filling."""
+    indices = np.arange(x.shape[1])[None, :, None]
     last = np.maximum.accumulate(np.where(np.isfinite(x), indices, 0), axis=1)
     filled = np.take_along_axis(x, last, axis=1)
     current = filled[:, -1]
     if not history:
         return current
-    return np.concatenate([current, current - filled[:, 0], current - filled[:, max(frame - 1, 0)]], axis=1)
+    return np.concatenate([current, current - filled[:, 0], current - filled[:, max(x.shape[1] - 2, 0)]], axis=1)
 
 
 def crossing(hand):

@@ -1,0 +1,37 @@
+{
+  "endpoint_minute": 720,
+  "fluorescence_source": "10.5281/zenodo.4531900",
+  "fluorescence_transform": "within-image midpoint percentile across all detected nuclei",
+  "heads": [
+    {
+      "coef": [
+        -0.18800318614336212,
+        -0.07533453888353041
+      ],
+      "impute": [
+        7.3024804644459635,
+        0.5
+      ],
+      "intercept": -0.4809959505737051,
+      "mean": [
+        7.322898417421912,
+        0.4956623874128195
+      ],
+      "scale": [
+        0.361791923373341,
+        0.26249351086216666
+      ]
+    }
+  ],
+  "measurements": [
+    "area",
+    "hoechst_field_percentile"
+  ],
+  "minutes": [
+    0
+  ],
+  "population": "source-tracked cells with a verified subsequent death",
+  "schema": "static2fate.field_nuclear_opening.v1",
+  "source": "10.5281/zenodo.2601562",
+  "training_condition": "staurosporine, 500 nM"
+}
