@@ -14,6 +14,10 @@ from .plate_validation import KEY, MARKERS, MINUTES
 SHAPE = ["cell_area_um2", "eccentricity", "solidity", "circularity"]
 GREEN = ["caspase_mean", "caspase_p90"]
 MODEL = ROOT / "models/vicar_shape_timing_v1.json"
+FEATURE_SLICES = {
+    "static2fate.nuclear_opening.v1": slice(0, len(MARKERS)),
+    "static2fate.nuclear_changes.v1": slice(len(MARKERS), None),
+}
 
 
 def cell_shapes(labels, pixels_per_um=1.59):
@@ -73,6 +77,7 @@ def load_timing_model(path=MODEL):
     model = json.loads(Path(path).read_text())
     contracts = {
         "static2fate.nuclear_opening.v1": (MARKERS, [0]),
+        "static2fate.nuclear_changes.v1": (MARKERS, [120]),
         "static2fate.nuclear_timing.v1": (MARKERS, [120]),
         "static2fate.shape_timing.v1": (SHAPE, MINUTES.tolist()),
         "static2fate.shape_rank.v1": (SHAPE, MINUTES.tolist()),
@@ -85,7 +90,8 @@ def load_timing_model(path=MODEL):
         or len(model["heads"]) != len(model["minutes"])
     ):
         raise ValueError("unrecognized timing contract")
-    width = len(model["measurements"]) * (1 if model["schema"] == "static2fate.nuclear_opening.v1" else 3)
+    columns = FEATURE_SLICES.get(model["schema"], slice(None))
+    width = len(range(3 * len(model["measurements"]))[columns])
     for head in model["heads"]:
         for name in ["impute", "mean", "scale", "coef"]:
             v = np.asarray(head[name], float)
@@ -99,7 +105,7 @@ def load_timing_model(path=MODEL):
 def score_timing_tracks(records, model):
     """Emit scores only at observed cutoffs for cells with observed baselines. No endpoint labels needed."""
     keys, panel = measurement_panel(records, model["measurements"])
-    if model["schema"] in {"static2fate.nuclear_timing.v1", "static2fate.nuclear_opening.v1"}:
+    if model["measurements"] == MARKERS:
         # Match the float32 nuclear feature and scaling path used in the original two-hour benchmark.
         panel = panel.astype(np.float32)
     seen = np.isfinite(panel).all(axis=2)
@@ -108,9 +114,7 @@ def score_timing_tracks(records, model):
         f = t // 30
         active = seen[:, 0] & seen[:, f]
         if active.any():
-            features = history_features(
-                panel[active], f, history=model["schema"] != "static2fate.nuclear_opening.v1"
-            )
+            features = history_features(panel[active], f)[:, FEATURE_SLICES.get(model["schema"], slice(None))]
             z = np.where(np.isnan(features), np.asarray(head["impute"], dtype=features.dtype), features)
             z -= np.asarray(head["mean"], dtype=z.dtype)
             z /= np.asarray(head["scale"], dtype=z.dtype)

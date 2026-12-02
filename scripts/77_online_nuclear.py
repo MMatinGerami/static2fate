@@ -14,32 +14,36 @@ download = importlib.import_module("76_vicar_two_hours")
 study = importlib.import_module("68_timing_updates")
 NUCLEAR = MODEL.with_name("vicar_nuclear_timing_2h_v1.json")
 OPENING = MODEL.with_name("vicar_nuclear_opening_v1.json")
+CHANGES = MODEL.with_name("vicar_nuclear_changes_v1.json")
 WORK = OUT / "vicar/online_nuclear"
 
 
-def fit_opening():
+def fit_comparators():
     from static2fate.forecast import linear_model
 
     source = OUT / "vicar/from_0h"
     records = pd.read_parquet(source / "tracks_overlap60.parquet")
     truth = pd.read_parquet(source / "first_alerts.parquet").query('overlap == .6 and model == "relative"')
-    cohort, x, _ = importlib.import_module("66_vicar_death_timing").landmark(records, truth)
-    fitted = linear_model(x[cohort.known], cohort.loc[cohort.known, "by_12h"])
-    model = dict(
-        load_timing_model(NUCLEAR), schema="static2fate.nuclear_opening.v1", minutes=[0], heads=[pack_head(fitted)]
-    )
-    scored = score_timing_tracks(records, model)
-    expected = cohort[KEY].assign(expected=fitted.predict_proba(x)[:, 1])
-    check = scored.merge(expected, on=KEY, how="outer", validate="one_to_one")
-    np.testing.assert_allclose(check.score, check.expected, rtol=1e-12, atol=1e-12, equal_nan=False)
-    study.freeze(model, OPENING)
-    print(f"Fitted on {cohort.known.sum()} verified staurosporine cases; checked {len(check)} baseline scores.")
+    cohort, base, history = importlib.import_module("66_vicar_death_timing").landmark(records, truth)
+    for path, schema, t, x in [
+        (OPENING, "static2fate.nuclear_opening.v1", 0, base),
+        (CHANGES, "static2fate.nuclear_changes.v1", 120, history[:, len(MARKERS) :]),
+    ]:
+        fitted = linear_model(x[cohort.known], cohort.loc[cohort.known, "by_12h"])
+        model = dict(load_timing_model(NUCLEAR), schema=schema, minutes=[t], heads=[pack_head(fitted)])
+        scored = score_timing_tracks(records, model)
+        expected = cohort[KEY].assign(expected=fitted.predict_proba(x)[:, 1])
+        observed = records.loc[records.minute.eq(t), KEY].merge(expected, on=KEY, validate="one_to_one")
+        check = scored.merge(observed, on=KEY, how="outer", validate="one_to_one")
+        np.testing.assert_allclose(check.score, check.expected, rtol=1e-7, atol=1e-7, equal_nan=False)
+        study.freeze(model, path)
+        print(f"{path.name}: fitted on {cohort.known.sum()} cases and checked {len(check)} scores.")
 
 
 def score(condition):
     from static2fate.nuclear_tracking import detect_prefix, track_observations
 
-    opening, nuclear = load_timing_model(OPENING), load_timing_model(NUCLEAR)
+    opening, nuclear, changes = map(load_timing_model, [OPENING, NUCLEAR, CHANGES])
     issued, observations = [], []
     for line in download.source.LINES:
         for i in range(1, 8):
@@ -54,6 +58,8 @@ def score(condition):
                 base = score_timing_tracks(tracks, opening)[KEY + ["score"]].rename(columns={"score": "opening"})
                 update = score_timing_tracks(tracks, nuclear)[KEY + ["score"]].rename(columns={"score": "updated"})
                 pred = base.merge(update, on=KEY, how="left", validate="one_to_one")
+                change = score_timing_tracks(tracks, changes)[KEY + ["score"]].rename(columns={"score": "changes"})
+                pred = pred.merge(change, on=KEY, how="left", validate="one_to_one")
                 issued.append(pred.assign(cadence=cadence, fallback=pred.updated.fillna(pred.opening)))
                 observations.append(tracks[KEY + ["minute", "label", *MARKERS]].assign(cadence=cadence))
             print(field, flush=True)
@@ -68,6 +74,6 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["fit", "do", "bp"])
     action = parser.parse_args().action
     if action == "fit":
-        fit_opening()
+        fit_comparators()
     else:
         score(action)

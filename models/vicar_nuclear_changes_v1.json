@@ -1,0 +1,44 @@
+{
+  "endpoint_minute": 720,
+  "fluorescence_source": "10.5281/zenodo.4531900",
+  "heads": [
+    {
+      "coef": [
+        0.338565856218338,
+        -0.631047248840332,
+        0.1452217549085617,
+        1.159091830253601
+      ],
+      "impute": [
+        -0.08694171905517578,
+        0.1902451515197754,
+        -0.030126094818115234,
+        0.024200916290283203
+      ],
+      "intercept": -0.5319041013717651,
+      "mean": [
+        -0.08810230504686588,
+        0.19328337874367973,
+        -0.028109964032039463,
+        0.027785809240608573
+      ],
+      "scale": [
+        0.21064872556419903,
+        0.08971489507131718,
+        0.07143645056465843,
+        0.034056863200617564
+      ]
+    }
+  ],
+  "measurements": [
+    "area",
+    "hoechst_nuc_mean"
+  ],
+  "minutes": [
+    120
+  ],
+  "population": "source-tracked cells with a verified subsequent death",
+  "schema": "static2fate.nuclear_changes.v1",
+  "source": "10.5281/zenodo.2601562",
+  "training_condition": "staurosporine, 500 nM"
+}
