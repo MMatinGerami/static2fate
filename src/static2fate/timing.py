@@ -1,0 +1,105 @@
+"""Measure whole-cell shape and update a frozen research score on a 30-minute grid."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.special import expit
+from skimage.measure import regionprops_table
+
+from .forecast import ROOT, history_features
+from .plate_validation import KEY, MINUTES
+
+SHAPE = ["cell_area_um2", "eccentricity", "solidity", "circularity"]
+MODEL = ROOT / "models/vicar_shape_timing_v1.json"
+
+
+def cell_shapes(labels, pixels_per_um=1.59):
+    if labels.ndim != 2 or not np.issubdtype(labels.dtype, np.integer) or (labels < 0).any():
+        raise ValueError("expected a 2D image of nonnegative integer cell IDs")
+    if not np.isfinite(pixels_per_um) or pixels_per_um <= 0:
+        raise ValueError("pixels_per_um must be positive and finite")
+    p = regionprops_table(labels, properties=("label", "area", "eccentricity", "solidity", "perimeter_crofton"))
+    return pd.DataFrame(
+        dict(
+            track=p["label"],
+            cell_area_um2=p["area"] / pixels_per_um**2,
+            eccentricity=p["eccentricity"],
+            solidity=p["solidity"],
+            circularity=4 * np.pi * p["area"] / p["perimeter_crofton"] ** 2,
+        )
+    )
+
+
+def measurement_panel(records, columns):
+    required = KEY + ["minute", *columns]
+    if set(required) - set(records):
+        raise ValueError(f"missing columns: {sorted(set(required) - set(records))}")
+    df = records[required]
+    if df.empty or df[KEY].isna().any().any() or not df.minute.isin(MINUTES).all():
+        raise ValueError("each observation needs track keys and a time on the 0–360 min grid")
+    if df.duplicated(KEY + ["minute"]).any():
+        raise ValueError("duplicate observation at one track and time")
+    values = df[columns].to_numpy(dtype=float)
+    if np.isinf(values).any() or (values < 0).any():
+        raise ValueError("measurements must be finite and nonnegative or missing")
+    keys = df[KEY].drop_duplicates().sort_values(KEY, ignore_index=True)
+    index = pd.MultiIndex.from_frame(keys)
+    stacked = df.set_index(KEY + ["minute"])
+    panel = np.stack(
+        [
+            stacked[c].unstack("minute").reindex(index=index, columns=MINUTES).to_numpy(dtype=float)
+            for c in columns
+        ],
+        axis=2,
+    )
+    return keys, panel
+
+
+def pack_head(fitted):
+    imp, scale, reg = fitted.named_steps.values()
+    return dict(
+        impute=imp.statistics_.tolist(),
+        mean=scale.mean_.tolist(),
+        scale=scale.scale_.tolist(),
+        coef=reg.coef_[0].tolist(),
+        intercept=reg.intercept_.item(),
+    )
+
+
+def shape_model(path=MODEL):
+    model = json.loads(Path(path).read_text())
+    if (
+        model["schema"] != "static2fate.shape_timing.v1"
+        or model["measurements"] != SHAPE
+        or model["minutes"] != MINUTES.tolist()
+        or model["endpoint_minute"] != 720
+        or len(model["heads"]) != len(MINUTES)
+    ):
+        raise ValueError("unrecognized shape timing contract")
+    for head in model["heads"]:
+        for name in ["impute", "mean", "scale", "coef"]:
+            v = np.asarray(head[name], float)
+            if v.shape != (3 * len(SHAPE),) or not np.isfinite(v).all():
+                raise ValueError(f"invalid model field {name}")
+        if min(head["scale"]) <= 0 or not np.isfinite(head["intercept"]):
+            raise ValueError("invalid model scale or intercept")
+    return model
+
+
+def score_shape_tracks(records, model):
+    """Emit scores only at observed cutoffs for cells with observed baselines. No endpoint labels needed."""
+    keys, panel = measurement_panel(records, SHAPE)
+    seen = np.isfinite(panel).all(axis=2)
+    output = []
+    for f, (t, head) in enumerate(zip(model["minutes"], model["heads"], strict=True)):
+        active = seen[:, 0] & seen[:, f]
+        if active.any():
+            features = history_features(panel[active], f)
+            x = np.where(np.isnan(features), head["impute"], features)
+            z = (x - np.asarray(head["mean"])) / head["scale"]
+            output.append(keys.loc[active].assign(minute=t, score=expit(z @ head["coef"] + head["intercept"])))
+    if not output:
+        return keys.iloc[:0].assign(minute=pd.Series(dtype=int), score=pd.Series(dtype=float))
+    return pd.concat(output, ignore_index=True)
