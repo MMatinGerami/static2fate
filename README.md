@@ -48,6 +48,7 @@ The full account with numbers and confidence intervals is in **[docs/report.md](
 
 | | |
 |---|---|
+| [Observed-frame experiments](docs/observed_forecasts.md) | updating forecasts, V-JEPA 2 adaptation, temporal alignment and field scheduling |
 | [docs/report.md](docs/report.md) | the direct path: data, label audit, two questions, limits, next steps |
 | [docs/gallery.md](docs/gallery.md) | many more images of real and generated cells |
 | [docs/code_tour.md](docs/code_tour.md) | the code file by file |

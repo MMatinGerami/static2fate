@@ -52,3 +52,24 @@ def uint8_to_float(x8: torch.Tensor) -> torch.Tensor:
 
 def float_to_uint8(x: torch.Tensor) -> torch.Tensor:
     return ((x + 1) * 127.5).round().clamp(0, 255).to(torch.uint8)
+
+class PrefixContext(torch.nn.Module):
+    """Residual update of the latest latent from the six possible observed frames (0–2.5 h)."""
+
+    def __init__(self, channels, use_history):
+        super().__init__()
+        self.use_history = use_history
+        self.mix = torch.nn.Sequential(torch.nn.Conv2d(channels * 6, 32, 3, padding=1), torch.nn.SiLU(),
+                                       torch.nn.Conv2d(32, channels, 1))
+        torch.nn.init.zeros_(self.mix[-1].weight)
+        torch.nn.init.zeros_(self.mix[-1].bias)
+
+    def forward(self, codes, cutoff):
+        # Lags are relative to the last observed frame; unavailable lags contribute zero.
+        batch = torch.arange(len(codes), device=codes.device)
+        latest = codes[batch, cutoff]
+        lags = cutoff[:, None] - torch.arange(1, 6, device=codes.device)
+        previous = codes[batch[:, None], lags.clamp_min(0)]
+        valid = (lags >= 0) & self.use_history
+        deltas = torch.where(valid[:, :, None, None, None], previous - latest[:, None], 0)
+        return latest + self.mix(torch.cat([latest[:, None], deltas], dim=1).flatten(1, 2))

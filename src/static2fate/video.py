@@ -18,6 +18,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
+from .neighborhood import NeighborAttention
 from .flow import UNet, null_fate, sinusoidal
 
 
@@ -48,8 +49,9 @@ class VideoUNet(UNet):
     """The context UNet with a temporal attention layer after every stage; n_fates as in UNet."""
 
     def __init__(self, ch: int = 64, cdim: int = 256, n_frames: int = 13, n_fates: int = 2, heads: int = 4,
-                 in_ch: int = 3):
+                 in_ch: int = 3, neighbor_radius: int | None = None):
         super().__init__(ch, cdim, n_frames, n_fates, context=True, in_ch=in_ch)
+        self.neighbor = None if neighbor_radius is None else NeighborAttention(2 * ch, neighbor_radius)
         widths = [ch, 2 * ch, 4 * ch, 4 * ch, 4 * ch, 2 * ch, ch]  # d1, d2, d3, mid, u3, u2, u1
         self.temporal = nn.ModuleList([TemporalAttention(w, n_frames, heads) for w in widths])
 
@@ -69,6 +71,8 @@ class VideoUNet(UNet):
         for blk in self.d2:
             h2 = blk(h2, c)
         h2 = tm[1](h2, t, fr)
+        if self.neighbor is not None:
+            h2 = self.neighbor(h2, t)
         h3 = F.avg_pool2d(h2, 2)
         for blk in self.d3:
             h3 = blk(h3, c)
