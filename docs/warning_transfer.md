@@ -63,6 +63,8 @@ The authors list an October 4 six-hour acquisition sampled every 30 minutes and 
 
 The next discriminating experiment is a frozen replay on an independently acquired plate. A small table suffices for the condensation warning. It needs one row per observed cell and time, with `plate, well, field, track, minute, dose_nM, area, hoechst_nuc_mean`. Preserve the same track ID through gaps. Use area in pixels at the development pixel scale and positive raw nuclear intensities in comparable units. Identify exposure start and select the 0–360 minute grid at 30-minute intervals. Include cells lost during tracking. Leave missing measurements empty. An Annexin V stain and the additional live channels are needed only to repeat the separate terminal-stain experiment.
 
+An independent prostate-cell collection subsequently enabled a cross-laboratory test under a different microscope and dose. The specific question of transfer to a second HeLa acquisition remains open. [External replay and death timing](external_warning.md) · [Original-plate field audit](annexin_field_audit.md)
+
 ## Reproduction
 
 The following commands run on CPU from the repository root using the existing processed track tables, labels, cohort and upstream platemap. The figure can also be regenerated using just the committed CSVs.

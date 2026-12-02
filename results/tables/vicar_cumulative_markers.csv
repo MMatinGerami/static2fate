@@ -1,0 +1,3 @@
+line,intensity,baseline_tracks,measured_at_18h,ever_area_halved,ever_intensity_doubled,measured_crossings,known_deaths_by_18h,crossed_by_annotated_death
+DU145,native,237,234,37,13,0,111,0
+DU145,background_subtracted,237,234,37,178,22,111,7

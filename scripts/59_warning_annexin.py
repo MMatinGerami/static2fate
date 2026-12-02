@@ -35,12 +35,11 @@ def landmark_scores(keys, markers, model):
     return keys.loc[active].assign(locked_score=risk[active], limiting_margin=margin)
 
 
-def direct_forecasts(eligible, records, columns, training_ids, labels):
-    """Fit endpoint-specific regressions on development cells under the same landmark eligibility."""
-    grid = pd.MultiIndex.from_frame(eligible[KEY])
+def landmark_measurements(keys, records, columns):
+    grid = pd.MultiIndex.from_frame(keys[KEY])
     frame = list(MINUTES).index(LANDMARK)
     prefix = records[records.minute <= LANDMARK].set_index(KEY + ["minute"])
-    panel = np.stack(
+    return np.stack(
         [
             prefix[col]
             .unstack("minute")
@@ -50,6 +49,12 @@ def direct_forecasts(eligible, records, columns, training_ids, labels):
         ],
         axis=2,
     )
+
+
+def direct_forecasts(eligible, records, columns, training_ids, labels):
+    """Fit endpoint-specific regressions on development cells under the same landmark eligibility."""
+    frame = list(MINUTES).index(LANDMARK)
+    panel = landmark_measurements(eligible, records, columns)
     marker = panel[:, :, [columns.index(c) for c in MARKERS]]
     dose = np.log1p(eligible.dose_nM.to_numpy())
     target = eligible.track.map(labels.set_index("track").annexin_positive)
@@ -133,13 +138,18 @@ def summarize_wells(wells):
     return pd.DataFrame(rows)
 
 
-def main():
+def landmark_data():
     with np.load(DATA / "cohort.npz") as dev:
         train_doses, training_ids, columns = np.unique(dev["dose"]), dev["track"], dev["columns"].tolist()
     records = importlib.import_module("57_warning_transfer").plate_records(columns, last_frame=5)
     keys, markers = observed_tracks(records)
     eligible = landmark_scores(keys, markers, load_model())
     labels = pd.read_parquet(DATA.parent / "fate_labels.parquet", columns=["track", "annexin_positive"])
+    return eligible, records, columns, training_ids, train_doses, labels
+
+
+def main():
+    eligible, records, columns, training_ids, train_doses, labels = landmark_data()
     predictions, nfit = direct_forecasts(eligible, records, columns, training_ids, labels)
     test = predictions[~predictions.dose_nM.isin(train_doses)]
     if set(test.track) & set(training_ids):

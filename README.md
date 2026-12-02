@@ -48,6 +48,7 @@ The full account with numbers and confidence intervals is in **[docs/report.md](
 
 | | |
 |---|---|
+| [Independent laboratory test](docs/external_warning.md) | frozen nuclear warnings and direct death-timing forecasts in three prostate cell lines |
 | [Warning transfer and terminal Annexin V](docs/warning_transfer.md) | 21,167 additional cells on one plate, alert burden by dose, and a two-hour stain forecast |
 | [Observed-frame experiments](docs/observed_forecasts.md) | updating forecasts, V-JEPA 2 adaptation, temporal alignment and field scheduling |
 | [docs/report.md](docs/report.md) | the direct path: data, label audit, two questions, limits, next steps |
