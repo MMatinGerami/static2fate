@@ -43,7 +43,8 @@ def paired_effect(wide, a, b, primary):
     return dict(wells=len(df), estimate=delta.mean(), ci_low=lo, ci_high=hi, p=p)
 
 
-def evaluate(issued, labels):
+def join_endpoints(issued, labels):
+    """Validate locked scores and attach endpoint calls while preserving every opening track."""
     if issued.empty:
         raise ValueError("no opening cohort to evaluate")
     for frame in [issued, labels]:
@@ -76,8 +77,56 @@ def evaluate(issued, labels):
         and not pd.MultiIndex.from_frame(issued[KEY]).isin(pd.MultiIndex.from_frame(labels[KEY])).any()
     ):
         raise ValueError("no endpoint track IDs match the opening cohort")
-    rows = []
     both["cohort"] = np.where(both.dose_nM.eq(0), "vehicle", "treated")
+    return both
+
+
+def brier_contributions(cases):
+    """Weighted per-recipient limits for one plate and dose cohort of validated, issued scores."""
+    y = cases.annexin_positive.to_numpy(dtype=float, na_value=np.nan)
+    opening, history = cases.opening.to_numpy(), cases.history.to_numpy()
+    d0 = (history - opening) * (history + opening)
+    d1 = (history - opening) * (history + opening - 2)
+    observed = np.where(y == 1, d1, d0)
+    missing = np.isnan(y)
+    cells = cases.groupby(["well", "field"]).track.transform("size")
+    fields = cases.groupby("well").field.transform("nunique")
+    weight = 1.0 / (cells * fields * cases.well.nunique())
+    return pd.DataFrame(
+        dict(
+            lower=weight * np.where(missing, np.minimum(d0, d1), observed),
+            upper=weight * np.where(missing, np.maximum(d0, d1), observed),
+        ),
+        index=cases.index,
+    )
+
+
+def endpoint_bounds(issued, labels):
+    """Sharp limits on the Brier difference (history minus opening) among all issued tracks."""
+    rows = []
+    both = join_endpoints(issued, labels)
+    for (plate, cohort), part in both.groupby(["plate", "cohort"]):
+        cases = part.loc[part.status.eq("issued")]
+        limits = brier_contributions(cases).sum(min_count=1)
+        rows.append(
+            dict(
+                plate=plate,
+                cohort=cohort,
+                issued=len(cases),
+                measured=cases.annexin_positive.count(),
+                wells=cases.well.nunique(),
+                fields=len(cases[["well", "field"]].drop_duplicates()),
+                lower=limits.lower,
+                upper=limits.upper,
+                width=limits.upper - limits.lower,
+            )
+        )
+    return pd.DataFrame(rows)
+
+
+def evaluate(issued, labels):
+    both = join_endpoints(issued, labels)
+    rows = []
     for (plate, cohort), part in both.groupby(["plate", "cohort"]):
         eligible = part[part.status.eq("issued")]
         cases = eligible.dropna(subset="annexin_positive")

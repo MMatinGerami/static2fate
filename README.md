@@ -48,6 +48,7 @@ The full account with numbers and confidence intervals is in **[docs/report.md](
 
 | | |
 |---|---|
+| [How missing terminal stains affect the forecast](docs/endpoint_coverage.md) | all 8,300 issued forecasts, endpoint identity checks and bounds on the two-hour advantage |
 | [Do moving neighbors improve fate forecasts?](docs/neighbor_fate.md) | terminal Annexin V in 15 held-out wells and a frozen scorer for a second plate |
 | [Testing motion guidance in generated videos](docs/generator_motion.md) | matched generator forecasts across 60 cells and neighbor-position forecasts at five unused doses |
 | [Following moving cells with local patch alignment](docs/patch_alignment.md) | same-cell correspondence before and after tracker centering, plus the effect on death-timing forecasts |

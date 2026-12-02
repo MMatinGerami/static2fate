@@ -72,3 +72,5 @@ Scripts 88–91 follow fluorescence patches, audit their overlap with published 
 Scripts 92–97 test motion-guided video generation at two observation cutoffs, direct neighbor-position extrapolation at five unused doses, and a tracked-neighbor image-warp control. [Experiment results and reproduction](../docs/generator_motion.md)
 
 Scripts 98–99 test whether a cell’s neighbors improve its two-hour forecast of terminal Annexin V and compare their contributions with a within-field shuffle. Script 100 issues frozen opening and two-hour scores on a compatible plate and evaluates them after endpoints become available. [Results, inputs and commands](../docs/neighbor_fate.md)
+
+Scripts 101–102 trace missing terminal stains, audit cell identity at fixation and visualize paired probability-error bounds. Script 100 also accepts `bounds` for compatible independent plates. [Coverage results and reproduction](../docs/endpoint_coverage.md)
