@@ -6,12 +6,12 @@ import importlib
 import numpy as np
 import pandas as pd
 
+from static2fate.field_normalization import FIELD_MODELS
 from static2fate.forecast import OUT, linear_model
 from static2fate.nuclear_tracking import detect_prefix, segment_frame, with_hoechst_percentile
 from static2fate.plate_validation import KEY, MARKERS
 from static2fate.timing import (
     FIELD_MARKERS,
-    MODEL,
     field_nuclear_features,
     load_timing_model,
     measurement_panel,
@@ -23,10 +23,6 @@ replay = importlib.import_module("77_online_nuclear")
 source = importlib.import_module("62_vicar_replay")
 original = importlib.import_module("66_vicar_death_timing")
 WORK = OUT / "vicar/field_normalized"
-MODELS = {
-    "field_opening": MODEL.with_name("vicar_field_nuclear_opening_v1.json"),
-    "field_update": MODEL.with_name("vicar_field_nuclear_2h_v1.json"),
-}
 
 
 def source_records():
@@ -62,7 +58,9 @@ def fit():
         suffixes=("", "_check"),
     )
     for name in MARKERS:
-        np.testing.assert_allclose(records[name], records[name + "_check"], atol=1e-10, rtol=0, equal_nan=False)
+        np.testing.assert_allclose(
+            records[name], records[name + "_check"], atol=1e-10, rtol=0, equal_nan=False
+        )
     keys, panel = measurement_panel(records, FIELD_MARKERS)
     truth = keys.merge(
         cohort[KEY + ["line", "known", "by_12h", "death_minute"]], on=KEY, how="left", validate="one_to_one"
@@ -75,7 +73,7 @@ def fit():
         on=KEY,
         validate="one_to_one",
     )
-    for name, path in MODELS.items():
+    for name, path in FIELD_MODELS.items():
         opening = name == "field_opening"
         minute = 0 if opening else 120
         x = field_nuclear_features(panel, minute // 30)
@@ -126,7 +124,9 @@ def target_tracks(condition):
             suffixes=("", "_check"),
         )
         for name in MARKERS:
-            np.testing.assert_allclose(group[name], group[name + "_check"], atol=1e-10, rtol=0, equal_nan=False)
+            np.testing.assert_allclose(
+                group[name], group[name + "_check"], atol=1e-10, rtol=0, equal_nan=False
+            )
         rows.append(group[KEY + ["minute", *MARKERS, "hoechst_field_percentile"]])
     return pd.concat(rows, ignore_index=True)
 
@@ -134,8 +134,10 @@ def target_tracks(condition):
 def score(condition):
     tracks = target_tracks(condition)
     issued = pd.read_parquet(replay.WORK / condition / "issued.parquet").query("cadence==30")
-    for name, path in MODELS.items():
-        out = score_timing_tracks(tracks, load_timing_model(path))[KEY + ["score"]].rename(columns={"score": name})
+    for name, path in FIELD_MODELS.items():
+        out = score_timing_tracks(tracks, load_timing_model(path))[KEY + ["score"]].rename(
+            columns={"score": name}
+        )
         issued = issued.merge(out, on=KEY, how="left", validate="one_to_one")
     if issued.field_opening.isna().any() or not issued.field_update.notna().equals(issued.updated.notna()):
         raise ValueError("normalization changed recipient coverage")

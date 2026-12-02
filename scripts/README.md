@@ -64,3 +64,5 @@ Run any of them with `uv run scripts/<name>.py`. Shared code is in `src/static2f
 Scripts 67–72 measure whole-cell shape and fluorescence and replay forecasts on the same cells across two treatments. Script 73 scores new measurements from a frozen two-hour nuclear model, shape model or shape-plus-caspase model. Scripts 74 and 75 reproduce the figure and the reporter multiplicity analysis. [Protocol, results and commands](../docs/dynamic_timing.md)
 
 Scripts 76–82 replay forecasts directly from raw Hoechst movies. Script 77 can score a new grayscale time-series TIFF with `movie`. Scripts 78, 79 and 81 check outcome linkage and field identity, script 80 draws the coverage and timing figure, and script 82 measures the shift in nuclear inputs across treatments. [Raw-movie scoring and replay](../docs/online_nuclear.md)
+
+Scripts 83–87 fit and test field-normalized Hoechst forecasts, local probability calibration, cross-assay ranking and raw-image gain invariance. Script 77 accepts `--field-normalized` to include the experimental scores on a new movie. [Results and reproduction](../docs/field_normalization.md)

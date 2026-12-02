@@ -6,6 +6,8 @@
 
 The coverage bars include every opening detection in all 21 fields per treatment, including detections without a source identity. The forest plot compares the opening and two-hour scores on the same cells with a verified subsequent death at least two hours after the decision. It uses 30-minute tracking and paired 95% field-bootstrap intervals. The black-phosphorus points describe the 19 fields that passed the initial image-to-mask identity check.
 
+A follow-up tested field-relative Hoechst intensity and calibration against the opening forecast on both treatments and in a second laboratory. [Field normalization and probability error](field_normalization.md)
+
 ## The test
 
 The model predicts whether a **documented subsequent death** occurs by hour 12 from the first recorded image. In the main evaluation, the earliest qualifying death is at hour four. Codes 1 and 2 provide verified death times. Unmatched detections, ambiguous or surviving cells under code 3, and missing death times have no usable timing label. Rates among verified deaths cannot establish a mortality probability for all detected cells. [Source study, PMID 32005874](https://pubmed.ncbi.nlm.nih.gov/32005874/) · [Masks and timing labels, DOI 10.5281/zenodo.2601562](https://doi.org/10.5281/zenodo.2601562)

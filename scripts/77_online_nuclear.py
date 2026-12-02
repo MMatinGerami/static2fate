@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from static2fate.field_normalization import FIELD_MODELS, preserve_opening_mean
 from static2fate.forecast import OUT
 from static2fate.plate_validation import KEY, MARKERS
 from static2fate.timing import (
@@ -25,6 +26,7 @@ NUCLEAR = MODEL.with_name("vicar_nuclear_timing_2h_v1.json")
 OPENING = MODEL.with_name("vicar_nuclear_opening_v1.json")
 CHANGES = MODEL.with_name("vicar_nuclear_changes_v1.json")
 REFERENCE = MODEL.with_name("vicar_nuclear_hoechst_reference_v1.json")
+NATIVE_MODELS = {"opening": OPENING, "updated": NUCLEAR, "changes": CHANGES}
 WORK = OUT / "vicar/online_nuclear"
 
 
@@ -114,10 +116,7 @@ def score_field(detections, cadence, plate, well, field, models):
 
 
 def frozen_models():
-    return {
-        col: load_timing_model(path)
-        for col, path in [("opening", OPENING), ("updated", NUCLEAR), ("changes", CHANGES)]
-    }
+    return {col: load_timing_model(path) for col, path in NATIVE_MODELS.items()}
 
 
 def score(condition):
@@ -168,7 +167,7 @@ def verify_prefixes():
 def score_movie(args):
     import tifffile
 
-    from static2fate.nuclear_tracking import detect_prefix
+    from static2fate.nuclear_tracking import detect_prefix, with_hoechst_percentile
 
     if args.cadence < args.interval:
         raise ValueError("tracking cadence must be at least the acquisition interval")
@@ -184,11 +183,19 @@ def score_movie(args):
             raise ValueError("expected two hours of grayscale, single-field, single-plane TIFF pages")
         blue = np.stack([tif.pages[i].asarray(maxworkers=1) for i in pages])
     detections = detect_prefix(blue, interval=args.cadence)
+    paths = NATIVE_MODELS.copy()
+    normalized = getattr(args, "field_normalized", False)
+    if normalized:
+        detections = with_hoechst_percentile(detections)
+        paths.update(FIELD_MODELS)
+    models = {name: load_timing_model(path) for name, path in paths.items()}
     pred, tracks = score_field(
-        detections, args.cadence, args.plate, args.well, args.field or args.input.stem, frozen_models()
+        detections, args.cadence, args.plate, args.well, args.field or args.input.stem, models
     )
     pred = describe_intensity(pred, tracks)
-    for name, path in [("opening", OPENING), ("updated", NUCLEAR), ("changes", CHANGES)]:
+    if normalized:
+        pred = preserve_opening_mean(pred)
+    for name, path in paths.items():
         pred[name + "_model_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     write_scores(pred, args.out)
     print(f"{len(pred)} opening forecasts; {pred.updated.notna().sum()} updates at two hours.")
@@ -209,6 +216,10 @@ if __name__ == "__main__":
     movie.add_argument("--plate", default="external")
     movie.add_argument("--well", default="unspecified")
     movie.add_argument("--field")
+    movie.add_argument(
+        "--field-normalized", action="store_true",
+        help="include exploratory field-relative forecasts and the opening-mean control",
+    )
     args = parser.parse_args()
     if args.action == "fit":
         fit_comparators()

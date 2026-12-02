@@ -1,0 +1,9 @@
+condition,comparison,metric,fields,estimate,p_value,p_adjusted_by
+do,field_update_vs_updated,auroc,13,0.041249498876935166,0.7208,1.0
+do,field_update_vs_updated,brier,20,-0.06458551803751236,0.00045,0.009784285714285712
+do,field_update_vs_opening,auroc,13,0.00788433945275166,0.97385,1.0
+do,field_update_vs_opening,brier,20,0.02448600224541663,0.14665,1.0
+bp,field_update_vs_updated,auroc,12,0.15300114237614232,0.2626,1.0
+bp,field_update_vs_updated,brier,20,-0.07062864995012953,0.41895,1.0
+bp,field_update_vs_opening,auroc,12,0.08199609894462835,0.65385,1.0
+bp,field_update_vs_opening,brier,20,0.19361418162197594,0.0042,0.04565999999999999
