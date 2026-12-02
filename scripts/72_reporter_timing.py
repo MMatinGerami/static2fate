@@ -2,7 +2,6 @@
 
 import argparse
 import importlib
-import json
 
 import numpy as np
 import pandas as pd
@@ -84,12 +83,7 @@ def fit_staurosporine(records, truth, panel):
         pd.concat(pooled), on=KEY + ["minute"], how="outer", validate="one_to_one"
     )
     np.testing.assert_allclose(portable.score, portable.expected, rtol=1e-12, atol=1e-12, equal_nan=False)
-    payload = json.dumps(model, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    if CANDIDATE.exists() and CANDIDATE.read_text() != payload:
-        raise ValueError("existing frozen reporter model differs")
-    if not CANDIDATE.exists():
-        with CANDIDATE.open("x") as f:
-            f.write(payload)
+    study.freeze(model, CANDIDATE)
     return pd.concat(rows, ignore_index=True)
 
 

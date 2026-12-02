@@ -2,7 +2,6 @@
 
 import argparse
 import importlib
-import json
 
 import numpy as np
 import pandas as pd
@@ -60,12 +59,7 @@ def fit_rank_updates():
         pd.concat(pooled), on=KEY + ["minute"], how="outer", validate="one_to_one"
     )
     np.testing.assert_allclose(portable.score, portable.expected, rtol=1e-12, atol=1e-12, equal_nan=False)
-    payload = json.dumps(model, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    if RANK_MODEL.exists() and RANK_MODEL.read_text() != payload:
-        raise ValueError("existing frozen rank model differs")
-    if not RANK_MODEL.exists():
-        with RANK_MODEL.open("x") as f:
-            f.write(payload)
+    study.freeze(model, RANK_MODEL)
     return pred.merge(pd.concat(rows), on=KEY + ["minute"], validate="one_to_one")
 
 

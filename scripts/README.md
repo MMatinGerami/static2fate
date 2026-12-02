@@ -58,3 +58,7 @@ Run any of them with `uv run scripts/<name>.py`. Shared code is in `src/static2f
 |---|---|
 | `47_gallery.py` | every image figure of the report and gallery (figures 1, 3, 4, 7, 8, 9) |
 | `36_movies.py` | the GIFs in `results/movies/` |
+
+## 6. Updating a forecast from measured cells
+
+Scripts 67–72 measure whole-cell shape and fluorescence and replay forecasts on the same cells across two treatments. Script 73 scores new measurements from a frozen two-hour nuclear model, shape model or shape-plus-caspase model. Scripts 74 and 75 reproduce the figure and the reporter multiplicity analysis. [Protocol, results and commands](../docs/dynamic_timing.md)

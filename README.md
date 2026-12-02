@@ -40,7 +40,7 @@ The full account with numbers and confidence intervals is in **[docs/report.md](
 
 - One plate, three wells per dose, dose not randomised across the plate; held-out wells are one row.
 - The fate label is the weakest part (step 2). The three groups are stages reached by 6 h more than three fates.
-- The model is told the fate. Nothing here predicts it, and counterfactual futures cannot be checked cell by cell.
+- The original video generator receives the fate class as an input. Each cell has just one observed future. Later experiments evaluated classifiers against measured outcomes. [Observed forecasts](docs/observed_forecasts.md)
 - 28% of nuclei end with a label, and almost no dividing cell.
 - One training run per model.
 
@@ -48,6 +48,7 @@ The full account with numbers and confidence intervals is in **[docs/report.md](
 
 | | |
 |---|---|
+| [Updating death forecasts on the same cells](docs/dynamic_timing.md) | six-hour versus two-hour forecasts, whole-cell shape and caspase-3/7 across two treatments |
 | [Independent laboratory test](docs/external_warning.md) | frozen nuclear warnings and direct death-timing forecasts in three prostate cell lines |
 | [Warning transfer and terminal Annexin V](docs/warning_transfer.md) | 21,167 additional cells on one plate, alert burden by dose, and a two-hour stain forecast |
 | [Observed-frame experiments](docs/observed_forecasts.md) | updating forecasts, V-JEPA 2 adaptation, temporal alignment and field scheduling |

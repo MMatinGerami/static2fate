@@ -73,6 +73,15 @@ def held_predictions(truth, panel):
     return pd.concat(results, ignore_index=True), heads, pd.concat(pooled, ignore_index=True)
 
 
+def freeze(model, path):
+    payload = json.dumps(model, sort_keys=True, indent=2, allow_nan=False) + "\n"
+    if path.exists() and path.read_text() != payload:
+        raise ValueError(f"existing frozen artifact differs: {path.name}")
+    if not path.exists():
+        with path.open("x") as f:
+            f.write(payload)
+
+
 def main():
     records, truth, panel = load_study()
     pred, heads, reference = held_predictions(truth, panel)
@@ -93,12 +102,27 @@ def main():
     np.testing.assert_allclose(
         compared.score_fit, compared.score_portable, atol=1e-12, rtol=1e-12, equal_nan=False
     )
-    payload = json.dumps(model, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    if MODEL.exists() and MODEL.read_text() != payload:
-        raise ValueError("existing frozen shape artifact differs")
-    if not MODEL.exists():
-        with MODEL.open("x") as f:
-            f.write(payload)
+    freeze(model, MODEL)
+    # Export the earlier two-hour research reference refitted on all eligible staurosporine lines.
+    # Its held-line performance is evaluated above, before fitting this all-line model.
+    frame = pred.loc[pred.minute.eq(120)].reset_index(drop=True)
+    pd.testing.assert_frame_equal(frame[KEY], truth[KEY])
+    train = frame.visible & frame.known
+    x = history_features(panel[:, :, :2].astype(np.float32), 4)
+    fitted = linear_model(x[train], frame.loc[train, "by_12h"])
+    nuclear = dict(
+        model,
+        schema="static2fate.nuclear_timing.v1",
+        measurements=MARKERS,
+        minutes=[120],
+        heads=[pack_head(fitted)],
+        fluorescence_source="10.5281/zenodo.4531900",
+    )
+    portable = score_timing_tracks(records, nuclear)
+    expected = truth.loc[frame.visible, KEY].assign(expected=fitted.predict_proba(x[frame.visible])[:, 1])
+    check = expected.merge(portable, on=KEY, how="outer", validate="one_to_one")
+    np.testing.assert_allclose(check.expected, check.score, rtol=1e-12, atol=1e-12, equal_nan=False)
+    freeze(nuclear, MODEL.with_name("vicar_nuclear_timing_2h_v1.json"))
     WORK.mkdir(exist_ok=True, parents=True)
     pred.to_parquet(WORK / "held_line_predictions.parquet", index=False)
 

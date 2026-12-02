@@ -50,6 +50,8 @@ History improved the point estimate over the opening image by 0.061, 0.151 and 0
 
 The complementary audit on the original HeLa plate found that measured history improved Annexin V ranking within as well as across microscope fields, and that training directly on field-matched pairs gave little additional benefit. [HeLa field audit](annexin_field_audit.md)
 
+The follow-up paired each cell’s six-hour forecast with the forecast it received at two hours, then tested whole-cell shape and measured caspase-3/7 under a second treatment. [Sequential timing and treatment transfer](dynamic_timing.md)
+
 ## Reproduction
 
 From the repository root, the following commands fetch the selected samples from public Zenodo archives, replay the frozen models, and reproduce the tables and figure. Script 61 uses byte ranges, caches complete field files and checks that the server honored the requested ranges. The 28 local sample files together occupy about 128 MiB. All model fitting and scoring here use CPU. Each replay writes marker tracks and first alerts under `results/observed/vicar/`.

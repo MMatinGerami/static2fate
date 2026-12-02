@@ -1,4 +1,4 @@
-"""Measure whole-cell shape and update a frozen research score on a 30-minute grid."""
+"""Measure whole-cell shape and score observed nuclear, shape and reporter histories on a 30-minute grid."""
 
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from scipy.special import expit
 from skimage.measure import regionprops_table
 
 from .forecast import ROOT, history_features
-from .plate_validation import KEY, MINUTES
+from .plate_validation import KEY, MARKERS, MINUTES
 
 SHAPE = ["cell_area_um2", "eccentricity", "solidity", "circularity"]
 GREEN = ["caspase_mean", "caspase_p90"]
@@ -72,6 +72,7 @@ def pack_head(fitted):
 def load_timing_model(path=MODEL):
     model = json.loads(Path(path).read_text())
     contracts = {
+        "static2fate.nuclear_timing.v1": (MARKERS, [120]),
         "static2fate.shape_timing.v1": (SHAPE, MINUTES.tolist()),
         "static2fate.shape_rank.v1": (SHAPE, MINUTES.tolist()),
         "static2fate.shape_caspase_timing.v1": (SHAPE + GREEN, [120, 360]),
@@ -96,6 +97,9 @@ def load_timing_model(path=MODEL):
 def score_timing_tracks(records, model):
     """Emit scores only at observed cutoffs for cells with observed baselines. No endpoint labels needed."""
     keys, panel = measurement_panel(records, model["measurements"])
+    if model["schema"] == "static2fate.nuclear_timing.v1":
+        # Match the float32 nuclear feature and scaling path used in the original two-hour benchmark.
+        panel = panel.astype(np.float32)
     seen = np.isfinite(panel).all(axis=2)
     output = []
     for t, head in zip(model["minutes"], model["heads"], strict=True):
@@ -103,9 +107,10 @@ def score_timing_tracks(records, model):
         active = seen[:, 0] & seen[:, f]
         if active.any():
             features = history_features(panel[active], f)
-            x = np.where(np.isnan(features), head["impute"], features)
-            z = (x - np.asarray(head["mean"])) / head["scale"]
-            raw = z @ head["coef"] + head["intercept"]
+            z = np.where(np.isnan(features), np.asarray(head["impute"], dtype=features.dtype), features)
+            z -= np.asarray(head["mean"], dtype=z.dtype)
+            z /= np.asarray(head["scale"], dtype=z.dtype)
+            raw = z @ np.asarray(head["coef"], dtype=z.dtype) + head["intercept"]
             score = raw if model["schema"] == "static2fate.shape_rank.v1" else expit(raw)
             output.append(keys.loc[active].assign(minute=t, score=score))
     if not output:
