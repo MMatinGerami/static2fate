@@ -37,33 +37,41 @@ def coverage_reason(present, observed, complete, followup, positive, onset):
     )
 
 
-def feature_panel(hand, dose):
-    """Projected signed margins use only the last two available measurements and elapsed time.
-
-    Both signed margins are positive at crossing. For each of the next two frames take the
-    weaker projected margin, then use the larger of those two scores as the simple warning.
-    """
-    n, t = hand.shape[:2]
-    markers = hand[:, :, [0, 3]].astype(float)
-    if np.any(markers[np.isfinite(markers)] <= 0):
+def _marker_prefixes(markers, dose):
+    """Signed distances from both thresholds and their elapsed-time-corrected slopes."""
+    n, t = markers.shape[:2]
+    values = markers.astype(float)
+    if np.any(values[np.isfinite(values)] <= 0):
         raise ValueError("positive nuclear area and Hoechst are required for log-ratios")
-    margins = np.log2(markers / markers[:, :1]) * np.array([-1.0, 1.0]) - 1
+    margins = np.log2(values / values[:, :1]) * np.array([-1.0, 1.0]) - 1
     last = np.zeros(n, dtype=int)
     cells = np.arange(n)
-    panel = {model: [] for model in MODELS}
     for f in range(t - HORIZON):
         current = margins[:, f]
         slope = (current - margins[cells, last]) / np.maximum(f - last, 1)[:, None]
         projected = np.maximum((current + slope).min(1), (current + 2 * slope).min(1))
         shared = np.column_stack([np.log1p(dose), np.full(n, f), np.full(n, f * f)])
         bio = np.column_stack([shared, current, slope, current.min(1), projected])
+        yield f, shared, bio, projected
+        last = np.where(np.isfinite(current).all(1), f, last)
+
+
+def two_marker_features(markers, dose):
+    """Two-marker model inputs from area and raw nuclear Hoechst in that order."""
+    return np.stack(
+        [np.c_[bio, history_features(markers, f)] for f, _, bio, _ in _marker_prefixes(markers, dose)], axis=1
+    )
+
+
+def feature_panel(hand, dose):
+    markers = hand[:, :, [0, 3]]
+    panel = {model: [] for model in MODELS}
+    for f, shared, bio, projected in _marker_prefixes(markers, dose):
         history = history_features(hand, f)
-        marker_cols = [offset + c for offset in range(0, history.shape[1], hand.shape[2]) for c in [0, 3]]
         panel["extrapolation"].append(projected[:, None])
-        panel["two_markers"].append(np.c_[bio, history[:, marker_cols]])
+        panel["two_markers"].append(np.c_[bio, history_features(markers, f)])
         panel["all_measurements"].append(np.c_[bio, history])
         panel["original_history"].append(np.c_[shared, history])
-        last = np.where(np.isfinite(current).all(1), f, last)
     return {k: np.stack(v, axis=1) for k, v in panel.items()}
 
 
