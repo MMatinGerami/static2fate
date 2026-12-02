@@ -1,0 +1,9 @@
+cohort,comparison,metric,estimate,ci_low,ci_high,wells
+higher_doses,relative minus primary,sensitivity_difference_pp,-6.76595744680851,-7.653061224489796,-6.094702297233943,6
+higher_doses,relative minus primary,burden_difference_per100,-4.22472904224729,-4.559409633418585,-3.855693348365276,6
+lower_doses,relative minus primary,sensitivity_difference_pp,2.3255813953488373,1.5741927607886226,3.1914893617021276,9
+lower_doses,relative minus primary,burden_difference_per100,0.9750068662455369,0.7779311528083228,1.2060664388507318,9
+same_wells_new_tracks,relative minus primary,sensitivity_difference_pp,-1.0217113665389528,-1.764027727780393,-0.26659630606860196,12
+same_wells_new_tracks,relative minus primary,burden_difference_per100,-0.11294649159960468,-0.33593275326108635,0.14399279635296153,12
+vehicle,relative minus primary,sensitivity_difference_pp,7.8431372549019605,5.714285714285714,10.81081081081081,3
+vehicle,relative minus primary,burden_difference_per100,1.0083296799649277,0.8968609865470852,1.1029411764705883,3

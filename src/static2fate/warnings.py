@@ -94,10 +94,12 @@ def outcomes(first, onset, followup):
     )
 
 
-def choose_threshold(scores, onset, followup, budget_per_100=5):
+def choose_threshold(scores, onset, followup, budget_per_100=5, minimum=None):
     """Maximise timely first alerts subject to a conservative burden on inner validation rows."""
     finite = scores[np.isfinite(scores)]
     candidates = np.unique(np.quantile(finite, np.linspace(0, 1, 401)))
+    if minimum is not None:
+        candidates = np.unique(np.r_[minimum, candidates[candidates >= minimum]])
     best = (0, 0, np.inf)
     for threshold in candidates:
         outcome = outcomes(first_alert(scores, threshold), onset, followup)

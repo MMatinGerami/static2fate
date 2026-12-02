@@ -48,6 +48,8 @@ The original calculation required uninterrupted measurements from baseline throu
 
 Allowing forecasts after gaps gave **91** previously excluded events a decision opportunity. The two-marker model actually warned **29** of them. The 28 events without a measured decision frame remained in the denominator of 527. This is a retrospective result for endpoint-tracked cells from one plate. Validation of the same alert rule and its operating budget on an independent plate remains open. [Coverage by dose and held-out row](../results/tables/alert_coverage.csv)
 
+The subsequent study applied both frozen models to all eligible tracks on the plate and examined the cost of recalibration at new doses. [Warning transfer and terminal Annexin V](warning_transfer.md)
+
 ## Reproduction
 
 The command below reads the saved tabular cohort. It runs on CPU and requires neither image decoding nor a model checkpoint.

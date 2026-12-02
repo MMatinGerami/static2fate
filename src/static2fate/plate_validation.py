@@ -47,6 +47,11 @@ def load_model(path=MODEL):
     model = json.loads(Path(path).read_text())
     if model["schema"] not in SCHEMAS or model["feature_names"] != SCHEMAS[model["schema"]]:
         raise ValueError("unrecognized two-marker feature contract")
+    if model["cutoff_minutes"] != MINUTES[:-HORIZON].tolist() or model["horizon_minutes"] != 30 * HORIZON:
+        raise ValueError("model time grid does not match the one-hour warning protocol")
+    bounds = np.asarray(model["training_dose_range_nM"], dtype=float)
+    if bounds.shape != (2,) or not np.isfinite(bounds).all() or not 0 <= bounds[0] <= bounds[1]:
+        raise ValueError("invalid training dose range")
     for key in ["impute", "mean", "scale", "coef"]:
         v = np.asarray(model[key], float)
         if v.shape != (len(model["feature_names"]),) or not np.isfinite(v).all():
